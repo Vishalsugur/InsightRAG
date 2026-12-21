@@ -1,0 +1,135 @@
+# Evaluation set for the BrightCart Retail demo pack.
+#
+# Expected answers are NOT hard-coded: `number_sql` / `text_sql` are run against the
+# generated data at eval time, so the answer key always matches the data.
+#
+# Checks (all listed checks must pass for a question to count as correct):
+#   number_sql:  the answer must contain this number (within `tolerance`, relative)
+#   text_sql:    the answer must contain this text (a YYYY-MM month also matches its name)
+#   contains:    every item must appear in the answer (case-insensitive; "a|b" = either)
+#   sources:     at least one of these documents must be retrieved (retrieval hit rate)
+#   reference:   a reference answer, used by the optional RAGAS metrics
+
+- id: total_revenue
+  type: data
+  question: What was BrightCart's total revenue in 2025?
+  number_sql: SELECT SUM(revenue) FROM sales
+  tolerance: 0.02
+  reference: Total 2025 revenue is the sum of the revenue column in sales.
+
+- id: store_count
+  type: data
+  question: How many stores does BrightCart operate?
+  number_sql: SELECT COUNT(*) FROM stores
+  tolerance: 0
+  reference: BrightCart operates 16 stores.
+
+- id: top_region
+  type: data
+  question: Which region had the highest revenue in 2025?
+  text_sql: >
+    SELECT r.region_name FROM sales s JOIN stores st ON s.store_id = st.store_id
+    JOIN regions r ON st.region_id = r.region_id GROUP BY r.region_name ORDER BY SUM(s.revenue) DESC LIMIT 1
+
+- id: west_august_revenue
+  type: data
+  question: What was the West region's revenue in August 2025?
+  number_sql: >
+    SELECT SUM(s.revenue) FROM sales s JOIN stores st ON s.store_id = st.store_id
+    JOIN regions r ON st.region_id = r.region_id
+    WHERE r.region_name = 'West' AND s.sale_date BETWEEN '2025-08-01' AND '2025-08-31'
+  tolerance: 0.02
+
+- id: top_category_november
+  type: data
+  question: Which product category sold the most units in November 2025?
+  text_sql: >
+    SELECT p.category FROM sales s JOIN products p ON s.product_id = p.product_id
+    WHERE s.sale_date BETWEEN '2025-11-01' AND '2025-11-30'
+    GROUP BY p.category ORDER BY SUM(s.units_sold) DESC LIMIT 1
+
+- id: loomcraft_fit_returns
+  type: data
+  question: How many units of Loomcraft jeans (both styles) were returned with the reason 'Size/fit issue' in 2025?
+  number_sql: >
+    SELECT SUM(units_returned) FROM returns WHERE product_id IN (4001, 4002) AND reason = 'Size/fit issue'
+  tolerance: 0
+
+- id: holiday_tech_days_revenue
+  type: data
+  question: How much Electronics revenue did BrightCart make between November 20 and December 2, 2025?
+  number_sql: >
+    SELECT SUM(s.revenue) FROM sales s JOIN products p ON s.product_id = p.product_id
+    WHERE p.category = 'Electronics' AND s.sale_date BETWEEN '2025-11-20' AND '2025-12-02'
+  tolerance: 0.02
+
+- id: reno_root_cause
+  type: docs
+  question: What caused the Reno distribution center outage?
+  contains: ["sprinkler"]
+  sources: [02_incident_report_reno_dc_outage.md]
+  reference: A corroded coupling on the sprinkler main burst during a heat wave and flooded the Reno DC on August 4, 2025; a maintenance inspection had been postponed.
+
+- id: lakeline_opening
+  type: docs
+  question: When did the Austin Lakeline store open?
+  contains: ["June 15|2025-06-15|15 June"]
+  sources: [06_store_opening_austin_lakeline.md, 01_company_overview.md, 09_qbr_q3_2025.md]
+  reference: Austin Lakeline opened on June 15, 2025.
+
+- id: price_match
+  type: docs
+  question: What is the Home price-match program and why was it introduced?
+  contains: ["10%|10 percent", "ValueNest"]
+  sources: [07_meeting_notes_q4_pricing.md]
+  reference: From October 1, 2025 all Home prices were cut 10% permanently to respond to competitor ValueNest's price cuts.
+
+- id: q2_to_q3_drop
+  type: hybrid
+  question: Which region's revenue dropped the most from Q2 to Q3 2025, and why?
+  text_sql: >
+    WITH q AS (
+      SELECT r.region_name,
+        SUM(CASE WHEN s.sale_date BETWEEN '2025-04-01' AND '2025-06-30' THEN s.revenue ELSE 0 END) AS q2,
+        SUM(CASE WHEN s.sale_date BETWEEN '2025-07-01' AND '2025-09-30' THEN s.revenue ELSE 0 END) AS q3
+      FROM sales s JOIN stores st ON s.store_id = st.store_id JOIN regions r ON st.region_id = r.region_id
+      GROUP BY r.region_name)
+    SELECT region_name FROM q ORDER BY (q3 - q2) / q2 ASC LIMIT 1
+  contains: ["Reno"]
+  sources: [02_incident_report_reno_dc_outage.md, 09_qbr_q3_2025.md]
+  reference: The West region dropped the most because the Reno distribution center outage (August 4-29) cut replenishment to West stores.
+
+- id: apparel_returns_spike
+  type: hybrid
+  question: Why did Apparel returns spike in April 2025?
+  contains: ["Loomcraft", "siz"]
+  sources: [05_quality_memo_loomcraft_denim.md]
+  reference: A Loomcraft denim batch was cut about two sizes small, so Loomcraft jeans were returned for size/fit issues at 25-30%.
+
+- id: best_electronics_month
+  type: hybrid
+  question: Which month had the highest Electronics revenue in 2025, and what drove it?
+  text_sql: >
+    SELECT strftime('%Y-%m', s.sale_date) FROM sales s JOIN products p ON s.product_id = p.product_id
+    WHERE p.category = 'Electronics' GROUP BY 1 ORDER BY SUM(s.revenue) DESC LIMIT 1
+  text_sql_postgresql: >
+    SELECT to_char(s.sale_date, 'YYYY-MM') FROM sales s JOIN products p ON s.product_id = p.product_id
+    WHERE p.category = 'Electronics' GROUP BY 1 ORDER BY SUM(s.revenue) DESC LIMIT 1
+  contains: ["holiday"]
+  sources: [04_marketing_recap_holiday_tech_days.md, 03_promotions_calendar_2025.md]
+
+- id: east_february
+  type: hybrid
+  question: Why were East region sales so low around February 10-12, 2025?
+  contains: ["storm"]
+  sources: [08_ops_note_east_winter_storm.md]
+  reference: A winter storm closed or nearly emptied all East stores from February 10 to 12, 2025.
+
+- id: lakeline_revenue
+  type: hybrid
+  question: How much revenue did the Austin Lakeline store generate in 2025, and when did it open?
+  number_sql: >
+    SELECT SUM(s.revenue) FROM sales s JOIN stores st ON s.store_id = st.store_id WHERE st.store_name = 'Austin Lakeline'
+  tolerance: 0.02
+  contains: ["June 15|2025-06-15|15 June|June"]
+  sources: [06_store_opening_austin_lakeline.md, 01_company_overview.md]

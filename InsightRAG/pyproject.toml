@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "insightrag"
+version = "0.1.0"
+description = "Agentic RAG data analyst: answers business questions with SQL over your data and hybrid retrieval over your documents."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "langchain>=1.0",
+  "langchain-core>=1.0",
+  "langgraph>=1.0",
+  "langchain-text-splitters>=1.0",
+  "langchain-groq>=1.0",
+  "langchain-ollama>=1.0",
+  "langchain-postgres>=0.0.15",
+  "fastembed>=0.6",
+  "rank-bm25>=0.2.2",
+  "sqlalchemy>=2.0",
+  "psycopg[binary]>=3.2",
+  "pandas>=2.2",
+  "openpyxl>=3.1",
+  "pypdf>=4.0",
+  "python-docx>=1.1",
+  "plotly>=5.20",
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "python-multipart>=0.0.9",
+  "streamlit>=1.40",
+  "pyyaml>=6.0",
+  "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+eval = ["ragas>=0.4"]
+gemini = ["langchain-google-genai>=2.0"]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[project.scripts]
+insightrag = "insightrag.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["insightrag*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
