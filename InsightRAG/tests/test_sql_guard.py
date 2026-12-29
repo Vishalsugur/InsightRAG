@@ -1,6 +1,6 @@
 import pytest
 
-from insightrag.sql_guard import UnsafeSQLError, validate_select
+from insightrag.sql_guard import UnsafeSQLError, validate_select 
 
 
 @pytest.mark.parametrize("sql", [
