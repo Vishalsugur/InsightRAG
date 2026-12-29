@@ -6,7 +6,7 @@ SQL = ("SELECT r.region_name, SUM(s.revenue) AS revenue FROM sales s JOIN stores
 
 
 def _call(name, args, cid):
-    return {"name": name, "args": args, "id": cid}
+    return {"name": name, "args": args, "id": cid} 
 
 
 def test_agent_runs_tools_and_collects_evidence(analyst_factory):
