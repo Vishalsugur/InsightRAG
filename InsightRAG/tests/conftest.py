@@ -9,7 +9,7 @@ from insightrag.config import Settings  # noqa: E402
 from insightrag.service import Analyst  # noqa: E402
 
 
-def make_settings(tmp: Path) -> Settings:
+def make_settings(tmp: Path) -> Settings: 
     # Offline settings: SQLite, hash-based fake embeddings, no reranker download.
     return Settings(
         database_url=f"sqlite:///{tmp / 'test.db'}",
